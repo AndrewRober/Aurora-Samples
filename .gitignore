@@ -1,0 +1,22 @@
+bin/
+obj/
+.vs/
+
+# Sample-generated output
+output/
+artifacts/
+
+# User-specific configuration and secrets
+appsettings.json
+local.settings.json
+*.user
+*.suo
+*.pfx
+*.snk
+
+# OS / tooling noise
+.DS_Store
+Thumbs.db
+
+# Internal planning files
+docs/public-samples-plan.md

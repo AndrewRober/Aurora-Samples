@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Aurora.Samples.Security.PgpEncrypt</RootNamespace>
+    <AuroraSecurityPackageVersion Condition="'$(AuroraSecurityPackageVersion)' == ''"></AuroraSecurityPackageVersion>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(AuroraSecurityPackageVersion)' != ''">
+    <PackageReference Include="HIPAAsuite.AuroraParser.Security" Version="$(AuroraSecurityPackageVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="README.md" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

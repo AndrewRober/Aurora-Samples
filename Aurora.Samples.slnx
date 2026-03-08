@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Aurora.Samples.Parser.ParseValidate/Aurora.Samples.Parser.ParseValidate.csproj" />
+    <Project Path="src/Aurora.Samples.Parser.GenerateAck/Aurora.Samples.Parser.GenerateAck.csproj" />
+    <Project Path="src/Aurora.Samples.Parser.Preprocessors/Aurora.Samples.Parser.Preprocessors.csproj" />
+    <Project Path="src/Aurora.Samples.Deidentifier.Basic/Aurora.Samples.Deidentifier.Basic.csproj" />
+    <Project Path="src/Aurora.Samples.Security.PgpEncrypt/Aurora.Samples.Security.PgpEncrypt.csproj" />
+    <Project Path="src/Aurora.Samples.Integrations.MailerSftp/Aurora.Samples.Integrations.MailerSftp.csproj" />
+    <Project Path="src/Aurora.Samples.WinForms.FileNavigatorControl/Aurora.Samples.WinForms.FileNavigatorControl.csproj" />
+    <Project Path="src/Aurora.Samples.WinForms.InformationPanelControl/Aurora.Samples.WinForms.InformationPanelControl.csproj" />
+  </Folder>
+</Solution>

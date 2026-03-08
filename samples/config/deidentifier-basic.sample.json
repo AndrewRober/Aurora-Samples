@@ -1,0 +1,68 @@
+{
+  "segmentTerminator": "~",
+  "elementSeparator": "*",
+  "seed": "aurora-public-sample",
+  "fixedReplacements": [
+    {
+      "segmentId": "NM1",
+      "qualifierElementIndex": 1,
+      "qualifierValue": "IL",
+      "elementIndex": 3,
+      "replacement": "PATIENT"
+    },
+    {
+      "segmentId": "NM1",
+      "qualifierElementIndex": 1,
+      "qualifierValue": "IL",
+      "elementIndex": 4,
+      "replacement": "SAMPLE"
+    },
+    {
+      "segmentId": "N3",
+      "elementIndex": 1,
+      "replacement": "100 SANITIZED AVE"
+    },
+    {
+      "segmentId": "N4",
+      "elementIndex": 1,
+      "replacement": "PUBLIC CITY"
+    },
+    {
+      "segmentId": "N4",
+      "elementIndex": 3,
+      "replacement": "00000"
+    }
+  ],
+  "deterministicReplacements": [
+    {
+      "segmentId": "NM1",
+      "qualifierElementIndex": 1,
+      "qualifierValue": "IL",
+      "elementIndex": 9,
+      "prefix": "MBR",
+      "length": 10
+    },
+    {
+      "segmentId": "REF",
+      "qualifierElementIndex": 1,
+      "qualifierValue": "EI",
+      "elementIndex": 2,
+      "prefix": "TAX",
+      "length": 12
+    },
+    {
+      "segmentId": "DMG",
+      "elementIndex": 2,
+      "prefix": "DOB",
+      "length": 11
+    },
+    {
+      "segmentId": "DTP",
+      "qualifierElementIndex": 1,
+      "qualifierValue": "472",
+      "elementIndex": 3,
+      "prefix": "DOS",
+      "length": 11
+    }
+  ]
+}

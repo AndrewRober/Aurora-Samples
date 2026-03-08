@@ -1,0 +1,14 @@
+{
+  "LiveMode": false,
+  "Sftp": {
+    "Protocol": "sftp",
+    "Host": "sftp.example.com",
+    "Port": 22,
+    "Username": "demo-user",
+    "RemotePath": "/inbound"
+  },
+  "Mail": {
+    "From": "aurora-samples@example.com",
+    "To": [ "ops@example.com" ]
+  }
+}

@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Aurora.Samples.Parser.ParseValidate</RootNamespace>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <!-- Supply AuroraPackageVersion from a private feed-enabled environment to activate the live package reference. -->
+    <AuroraPackageVersion Condition="'$(AuroraPackageVersion)' == ''"></AuroraPackageVersion>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(AuroraPackageVersion)' != ''">
+    <PackageReference Include="HIPAAsuite.AuroraParser" Version="$(AuroraPackageVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="appsettings.example.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Samples\*.edi" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

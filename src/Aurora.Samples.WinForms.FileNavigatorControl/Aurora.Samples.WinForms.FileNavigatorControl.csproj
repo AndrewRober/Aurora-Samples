@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Aurora.Samples.WinForms.FileNavigatorControl</RootNamespace>
+    <AuroraWinFormsPackageVersion Condition="'$(AuroraWinFormsPackageVersion)' == ''"></AuroraWinFormsPackageVersion>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(AuroraWinFormsPackageVersion)' != ''">
+    <PackageReference Include="HIPAAsuite.AuroraWinFormsControlsLibrary" Version="$(AuroraWinFormsPackageVersion)" />
+  </ItemGroup>
+</Project>
