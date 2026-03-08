@@ -1,256 +1,311 @@
+#if LOCAL_AURORA_SOURCE
+using AuroraParser;
+
+using HIPAAsuite.AuroraWinFormsControlsLibrary;
+using HIPAAsuite.AuroraWinFormsControlsLibrary.FileSummaryControl;
+using HIPAAsuite.AuroraWinFormsControlsLibrary.InformationPanelControl;
+using HIPAAsuite.Data;
+
 namespace Aurora.Samples.WinForms.InformationPanelControl;
 
 internal sealed class MainForm : Form
 {
-    private readonly TreeView _selectionTree;
-    private readonly ListBox _issuesList;
-    private readonly Label _sourceLabel;
-    private readonly Label _summaryLabel;
-    private readonly Label _selectionLabel;
-    private readonly TextBox _rawSegmentTextBox;
-    private readonly InformationPanelSurface _informationPanelSurface;
+    private readonly FileNavigatorTreeView _fileNavigatorTreeView;
+    private readonly ErrorsDataGridViewPanel _errorsPanel;
+    private readonly InformationPanel _informationPanel;
+    private readonly LoopInformationPanel _loopInformationPanel;
+    private readonly SegmentInformationPanel _segmentInformationPanel;
+    private readonly FileSummary _fileSummary;
+    private readonly TextBox _goToLineTextBox;
+    private readonly TextBox _callbackLineTextBox;
+    private readonly TextBox _lineNumberTextBox;
+    private readonly TextBox _lineTextBox;
+    private readonly TextBox _nodeTypeTextBox;
+    private readonly TextBox _nodeTagTextBox;
+    private readonly TextBox _linesTextBox;
+    private readonly Label _statusLabel;
     private readonly OpenFileDialog _openFileDialog;
 
-    private string SamplePath => Path.Combine(AppContext.BaseDirectory, "Samples", "sample-837.synthetic.edi");
+    private CancellationTokenSource? _loadCts;
+    private CommonEDIHandler? _handler;
+
+    private string SamplePath => Path.Combine(Path.GetDirectoryName(typeof(MainForm).Assembly.Location)!, "SampleData", "claim-837p.deidentified.edi");
 
     public MainForm()
     {
-        Text = "Aurora InformationPanel Sample";
-        Width = 1240;
-        Height = 760;
-        MinimumSize = new Size(980, 640);
-        StartPosition = FormStartPosition.CenterScreen;
+        Text = "Aurora InformationPanelControl Sample";
+        WindowState = FormWindowState.Maximized;
+        MinimumSize = new Size(1380, 900);
 
+        _fileNavigatorTreeView = new FileNavigatorTreeView
+        {
+            Dock = DockStyle.Fill,
+            DisplayLoops = true,
+            DisplaySegments = true,
+            DisplaySpacers = true,
+            DisplayValidationErrors = true,
+            FlatCollapseLevel = 3,
+            HierarchicalCollapseLevel = 5,
+            ShowCollapseLevelTrackBar = true,
+            ShowNavigationStyleToggle = true,
+            NavigationStyle = NavigatorType.Flat
+        };
+        _errorsPanel = new ErrorsDataGridViewPanel { Dock = DockStyle.Fill };
+        _informationPanel = new InformationPanel { Dock = DockStyle.Fill };
+        _loopInformationPanel = new LoopInformationPanel { Dock = DockStyle.Fill };
+        _segmentInformationPanel = new SegmentInformationPanel { Dock = DockStyle.Fill };
+        _fileSummary = new FileSummary { Dock = DockStyle.Fill };
+        _goToLineTextBox = new TextBox { Text = "1", Dock = DockStyle.Left, Width = 110 };
+        _callbackLineTextBox = CreateReadOnlyTextBox();
+        _lineNumberTextBox = CreateReadOnlyTextBox();
+        _lineTextBox = CreateReadOnlyTextBox(multiline: true);
+        _lineTextBox.Height = 40;
+        _nodeTypeTextBox = CreateReadOnlyTextBox();
+        _nodeTagTextBox = CreateReadOnlyTextBox(multiline: true);
+        _linesTextBox = CreateReadOnlyTextBox(multiline: true);
+        _statusLabel = new Label { Dock = DockStyle.Top, Height = 24, Padding = new Padding(12, 4, 12, 0) };
         _openFileDialog = new OpenFileDialog
         {
             Filter = "EDI files (*.edi;*.txt)|*.edi;*.txt|All files (*.*)|*.*",
-            Title = "Open EDI File"
+            Title = "Open de-identified EDI sample"
         };
 
-        var loadSampleButton = new Button
+        _fileNavigatorTreeView.ErrorsDataGridViewPanel = _errorsPanel;
+        _fileNavigatorTreeView.InformationPanel = _informationPanel;
+        _fileNavigatorTreeView.OnNodeChangeGetLineNumber += lineNumber => _callbackLineTextBox.Text = lineNumber.ToString();
+        _fileNavigatorTreeView.OnNodeChange += node =>
         {
-            Text = "Load bundled sample",
-            AutoSize = true
+            if (node.Tag is NodeTagWrapper wrapper)
+            {
+                ApplyNodeSelection(wrapper);
+            }
         };
-        loadSampleButton.Click += (_, _) => LoadDocument(SamplePath);
-
-        var openFileButton = new Button
+        _errorsPanel.CurrentLineNumberChanged += (_, lineNumber) =>
         {
-            Text = "Open EDI file...",
-            AutoSize = true
-        };
-        openFileButton.Click += (_, _) => OpenDocument();
-
-        _sourceLabel = new Label
-        {
-            AutoSize = true,
-            ForeColor = Color.FromArgb(55, 65, 81),
-            Margin = new Padding(20, 8, 0, 0)
+            if (lineNumber.HasValue)
+            {
+                _fileNavigatorTreeView.GoToNodeAtLine(lineNumber.Value);
+            }
         };
 
-        _summaryLabel = new Label
-        {
-            Dock = DockStyle.Top,
-            Height = 48,
-            Padding = new Padding(8, 8, 8, 0),
-            Font = new Font("Segoe UI", 9F, FontStyle.Bold),
-        };
+        Controls.Add(BuildRoot());
+        Controls.Add(_statusLabel);
+        Controls.Add(BuildToolbar());
 
-        var headerPanel = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Top,
-            Height = 44,
-            Padding = new Padding(8, 8, 8, 0)
-        };
-        headerPanel.Controls.Add(loadSampleButton);
-        headerPanel.Controls.Add(openFileButton);
-        headerPanel.Controls.Add(_sourceLabel);
-
-        _selectionTree = new TreeView
-        {
-            Dock = DockStyle.Fill,
-            HideSelection = false
-        };
-        _selectionTree.AfterSelect += OnSelectionChanged;
-
-        _issuesList = new ListBox
-        {
-            Dock = DockStyle.Fill,
-            IntegralHeight = false
-        };
-
-        var leftTabs = new TabControl
-        {
-            Dock = DockStyle.Fill
-        };
-        var nodesTab = new TabPage("Selections");
-        nodesTab.Controls.Add(_selectionTree);
-        var issuesTab = new TabPage("Validation");
-        issuesTab.Controls.Add(_issuesList);
-        leftTabs.TabPages.Add(nodesTab);
-        leftTabs.TabPages.Add(issuesTab);
-
-        _selectionLabel = new Label
-        {
-            Dock = DockStyle.Top,
-            Height = 28,
-            Padding = new Padding(8, 8, 8, 0),
-            ForeColor = Color.FromArgb(31, 41, 55)
-        };
-
-        _informationPanelSurface = new InformationPanelSurface
-        {
-            Dock = DockStyle.Fill
-        };
-
-        _rawSegmentTextBox = new TextBox
-        {
-            Dock = DockStyle.Fill,
-            Multiline = true,
-            ReadOnly = true,
-            ScrollBars = ScrollBars.Vertical,
-            Font = new Font("Consolas", 9.5F, FontStyle.Regular),
-            BackColor = Color.White
-        };
-
-        var rightLayout = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 1,
-            RowCount = 3
-        };
-        rightLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
-        rightLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 70));
-        rightLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 30));
-
-        rightLayout.Controls.Add(_selectionLabel, 0, 0);
-        rightLayout.Controls.Add(_informationPanelSurface, 0, 1);
-        rightLayout.Controls.Add(CreateRawGroup(), 0, 2);
-
-        var split = new SplitContainer
-        {
-            Dock = DockStyle.Fill,
-            SplitterDistance = 360
-        };
-        split.Panel1.Controls.Add(leftTabs);
-        split.Panel2.Controls.Add(rightLayout);
-
-        Controls.Add(split);
-        Controls.Add(_summaryLabel);
-        Controls.Add(headerPanel);
-
-        Load += (_, _) => LoadDocument(SamplePath);
+        Shown += async (_, _) => await LoadSampleAsync(SamplePath);
     }
 
-    private GroupBox CreateRawGroup()
+    private Control BuildToolbar()
     {
-        var group = new GroupBox
+        var panel = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 44, Padding = new Padding(12, 8, 12, 0) };
+        panel.Controls.Add(CreateButton("Load de-identified sample", async (_, _) => await LoadSampleAsync(SamplePath)));
+        panel.Controls.Add(CreateButton("Open file...", async (_, _) =>
         {
-            Text = "Raw segment preview",
-            Dock = DockStyle.Fill,
-            Padding = new Padding(8)
-        };
+            if (_openFileDialog.ShowDialog(this) == DialogResult.OK)
+            {
+                await LoadSampleAsync(_openFileDialog.FileName);
+            }
+        }));
+        return panel;
+    }
 
-        group.Controls.Add(_rawSegmentTextBox);
+    private Control BuildRoot()
+    {
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 2 };
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 290));
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 210));
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 305));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 72));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 28));
+
+        var nav = Wrap("File Navigator", _fileNavigatorTreeView);
+        root.Controls.Add(nav, 0, 0);
+        root.SetRowSpan(nav, 2);
+        root.Controls.Add(BuildControlsColumn(), 1, 0);
+        root.Controls.Add(BuildDebugGroup(), 2, 0);
+        root.Controls.Add(BuildTabs(), 3, 0);
+        var errors = Wrap("Validation Errors", _errorsPanel);
+        root.Controls.Add(errors, 1, 1);
+        root.SetColumnSpan(errors, 3);
+        return root;
+    }
+
+    private Control BuildControlsColumn()
+    {
+        var panel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 6, Padding = new Padding(6, 0, 6, 0) };
+        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 66));
+        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 66));
+        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+        panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+
+        panel.Controls.Add(BuildGoToLineGroup(), 0, 0);
+        panel.Controls.Add(Wrap("Navigation call back test", _callbackLineTextBox), 0, 1);
+        panel.Controls.Add(CreateButton("Toggle file navigator view", (_, _) => _fileNavigatorTreeView.ToggleNavigation()), 0, 2);
+        panel.Controls.Add(CreateButton("Toggle Trackbar", (_, _) => _fileNavigatorTreeView.ToggleTrackBarVisibility()), 0, 3);
+        panel.Controls.Add(CreateButton("Toggle Navigation Style button", (_, _) => _fileNavigatorTreeView.ToggleNavigationBtnVisibility()), 0, 4);
+        panel.Controls.Add(Wrap("File Summary", _fileSummary), 0, 5);
+        return panel;
+    }
+
+    private Control BuildGoToLineGroup()
+    {
+        var group = new GroupBox { Text = "Go to line test", Dock = DockStyle.Fill, Padding = new Padding(8) };
+        var button = new Button { Text = "Go", Dock = DockStyle.Right, Width = 64 };
+        button.Click += (_, _) =>
+        {
+            if (int.TryParse(_goToLineTextBox.Text, out var lineNumber))
+            {
+                _fileNavigatorTreeView.GoToNodeAtLine(lineNumber);
+            }
+        };
+        group.Controls.Add(button);
+        group.Controls.Add(_goToLineTextBox);
         return group;
     }
 
-    private void OpenDocument()
+    private Control BuildDebugGroup()
     {
-        if (_openFileDialog.ShowDialog(this) != DialogResult.OK)
-        {
-            return;
-        }
+        var group = new GroupBox { Text = "Segment Debug Information", Dock = DockStyle.Fill, Padding = new Padding(8) };
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 5 };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 90));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 110));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        LoadDocument(_openFileDialog.FileName);
+        layout.Controls.Add(CreateLabel("Line Number :"), 0, 0);
+        layout.Controls.Add(_lineNumberTextBox, 1, 0);
+        layout.Controls.Add(CreateLabel("Line :"), 0, 1);
+        layout.Controls.Add(_lineTextBox, 1, 1);
+        layout.Controls.Add(CreateLabel("Node Type :"), 0, 2);
+        layout.Controls.Add(_nodeTypeTextBox, 1, 2);
+        layout.Controls.Add(CreateLabel("Node Tag :"), 0, 3);
+        layout.Controls.Add(_nodeTagTextBox, 1, 3);
+        layout.Controls.Add(CreateLabel("Lines :"), 0, 4);
+        layout.Controls.Add(_linesTextBox, 1, 4);
+        group.Controls.Add(layout);
+        return group;
     }
 
-    private void LoadDocument(string path)
+    private Control BuildTabs()
     {
+        var tabs = new TabControl { Dock = DockStyle.Fill };
+        var infoTab = new TabPage("Information Panel");
+        infoTab.Controls.Add(_informationPanel);
+        var loopTab = new TabPage("Loop Information Panel");
+        loopTab.Controls.Add(_loopInformationPanel);
+        var segmentTab = new TabPage("Segment Information Panel");
+        segmentTab.Controls.Add(_segmentInformationPanel);
+        tabs.TabPages.Add(infoTab);
+        tabs.TabPages.Add(loopTab);
+        tabs.TabPages.Add(segmentTab);
+        return tabs;
+    }
+
+    private async Task LoadSampleAsync(string samplePath)
+    {
+        _loadCts?.Cancel();
+        _loadCts = new CancellationTokenSource();
+        var token = _loadCts.Token;
+        UseWaitCursor = true;
+        Enabled = false;
+        _statusLabel.Text = $"Loading {Path.GetFileName(samplePath)}...";
+
         try
         {
-            var fullPath = Path.GetFullPath(path);
-            var document = SampleEdiLoader.Load(fullPath);
-            BindDocument(document);
+            var session = await Task.Run(() => AuroraRuntimeLoader.Prepare(samplePath), token);
+            token.ThrowIfCancellationRequested();
+
+            _handler?.Dispose();
+            _handler = session.Handler;
+            _fileNavigatorTreeView.validator = session.Validator;
+            _errorsPanel.validator = session.Validator;
+            _fileSummary.interchanges = session.Handler.Interchanges;
+            _statusLabel.Text = $"Loaded de-identified sample: {Path.GetFileName(samplePath)}";
+        }
+        catch (OperationCanceledException)
+        {
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "Unable to load EDI file", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            _statusLabel.Text = ex.Message;
+        }
+        finally
+        {
+            Enabled = true;
+            UseWaitCursor = false;
         }
     }
 
-    private void BindDocument(SampleEdiDocument document)
+    private void ApplyNodeSelection(NodeTagWrapper wrapper)
     {
-        _sourceLabel.Text = document.SourcePath;
-        _summaryLabel.Text =
-            $"Mode: {document.Mode}   Segments: {document.SegmentCount}   Loops: {document.Loops.Count}   " +
-            $"Validation issues: {document.Issues.Count}";
+        _lineNumberTextBox.Text = wrapper.LineNumber.ToString();
+        _lineTextBox.Text = wrapper.Line;
+        _linesTextBox.Text = string.Join(Environment.NewLine, wrapper.Lines ?? new List<string>());
+        _nodeTagTextBox.Text = ObjectInspector.InspectObject(wrapper.NodeTag);
+        _nodeTypeTextBox.Text = wrapper.NodeType.ToString();
 
-        _issuesList.BeginUpdate();
-        _issuesList.Items.Clear();
-        foreach (var issue in document.Issues)
+        if (wrapper.NodeTag is LoopStandard loop)
         {
-            _issuesList.Items.Add(issue);
+            _loopInformationPanel.Loop = loop;
         }
-        if (document.Issues.Count == 0)
+        else if (wrapper.NodeTag is KeyValuePair<SegmentStandard, Segment> segmentPair)
         {
-            _issuesList.Items.Add("No validation issues.");
+            _segmentInformationPanel.Segment = segmentPair.Key;
         }
-        _issuesList.EndUpdate();
 
-        _selectionTree.BeginUpdate();
-        _selectionTree.Nodes.Clear();
-        foreach (var loop in document.Loops)
-        {
-            var loopNode = new TreeNode($"{loop.Id} {loop.Name}")
-            {
-                Tag = new SelectionItem(loop, null)
-            };
-
-            foreach (var segment in loop.Segments)
-            {
-                loopNode.Nodes.Add(new TreeNode($"{segment.Id}  line {segment.LineNumber}  {segment.Description}")
-                {
-                    Tag = new SelectionItem(loop, segment)
-                });
-            }
-
-            _selectionTree.Nodes.Add(loopNode);
-        }
-        _selectionTree.ExpandAll();
-        _selectionTree.EndUpdate();
-
-        if (_selectionTree.Nodes.Count > 0)
-        {
-            _selectionTree.SelectedNode = _selectionTree.Nodes[0];
-        }
-        else
-        {
-            UpdateSelection(null);
-        }
+        _statusLabel.Text = $"Selected line {wrapper.LineNumber}";
     }
 
-    private void OnSelectionChanged(object? sender, TreeViewEventArgs e)
-        => UpdateSelection(e.Node?.Tag as SelectionItem);
-
-    private void UpdateSelection(SelectionItem? item)
-    {
-        if (item is null)
+    private static TextBox CreateReadOnlyTextBox(bool multiline = false)
+        => new()
         {
-            _selectionLabel.Text = "Selection: none";
-            _rawSegmentTextBox.Text = string.Empty;
-            _informationPanelSurface.RefreshSelection(null, null);
-            return;
-        }
+            Dock = DockStyle.Fill,
+            ReadOnly = true,
+            Multiline = multiline,
+            ScrollBars = multiline ? ScrollBars.Both : ScrollBars.None,
+            BackColor = Color.White,
+            Font = multiline ? new Font("Consolas", 9F, FontStyle.Regular) : SystemFonts.DefaultFont
+        };
 
-        var loop = item.Loop;
-        var segment = item.Segment;
+    private static GroupBox Wrap(string title, Control child)
+    {
+        var group = new GroupBox { Text = title, Dock = DockStyle.Fill, Padding = new Padding(8) };
+        child.Dock = DockStyle.Fill;
+        group.Controls.Add(child);
+        return group;
+    }
 
-        _selectionLabel.Text = segment is null
-            ? $"Selection: loop {loop.Id} at line {loop.StartLineNumber}"
-            : $"Selection: segment {segment.Id} at line {segment.LineNumber} in {loop.Id}";
+    private static Button CreateButton(string text, EventHandler handler)
+    {
+        var button = new Button { Text = text, AutoSize = true, Padding = new Padding(8, 4, 8, 4) };
+        button.Click += handler;
+        return button;
+    }
 
-        _rawSegmentTextBox.Text = segment?.RawText ?? string.Join(Environment.NewLine, loop.Segments.Select(static selection => selection.RawText));
-        _informationPanelSurface.RefreshSelection(loop, segment);
+    private static Label CreateLabel(string text)
+        => new() { Text = text, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
+}
+
+#else
+namespace Aurora.Samples.WinForms.InformationPanelControl;
+
+internal sealed class MainForm : Form
+{
+    public MainForm()
+    {
+        Text = "Aurora InformationPanelControl Sample";
+        Controls.Add(new Label
+        {
+            Dock = DockStyle.Fill,
+            Text = "Local Aurora source repo was not found. This sample expects HIPAAsuiteAuroraParserRepublishFork beside Aurora-Samples.",
+            TextAlign = ContentAlignment.MiddleCenter
+        });
     }
 }
+#endif
