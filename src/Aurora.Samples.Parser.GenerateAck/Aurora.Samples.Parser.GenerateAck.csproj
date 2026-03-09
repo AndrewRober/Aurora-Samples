@@ -5,10 +5,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>Aurora.Samples.Parser.GenerateAck</RootNamespace>
-    <AuroraPackageVersion Condition="'$(AuroraPackageVersion)' == ''"></AuroraPackageVersion>
   </PropertyGroup>
 
-  <ItemGroup Condition="'$(AuroraPackageVersion)' != ''">
-    <PackageReference Include="HIPAAsuite.AuroraParser" Version="$(AuroraPackageVersion)" />
+  <ItemGroup>
+    <PackageReference Include="HIPAAsuite.AuroraParser" Version="$(AuroraReleaseVersion)" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
   </ItemGroup>
 </Project>

@@ -7,13 +7,9 @@
     <RootNamespace>Aurora.Samples.Parser.ParseValidate</RootNamespace>
   </PropertyGroup>
 
-  <PropertyGroup>
-    <!-- Supply AuroraPackageVersion from a private feed-enabled environment to activate the live package reference. -->
-    <AuroraPackageVersion Condition="'$(AuroraPackageVersion)' == ''"></AuroraPackageVersion>
-  </PropertyGroup>
-
-  <ItemGroup Condition="'$(AuroraPackageVersion)' != ''">
-    <PackageReference Include="HIPAAsuite.AuroraParser" Version="$(AuroraPackageVersion)" />
+  <ItemGroup>
+    <PackageReference Include="HIPAAsuite.AuroraParser" Version="$(AuroraReleaseVersion)" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
   </ItemGroup>
 
   <ItemGroup>

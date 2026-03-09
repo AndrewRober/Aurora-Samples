@@ -5,14 +5,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>Aurora.Samples.Security.PgpEncrypt</RootNamespace>
-    <AuroraSecurityPackageVersion Condition="'$(AuroraSecurityPackageVersion)' == ''"></AuroraSecurityPackageVersion>
   </PropertyGroup>
 
-  <ItemGroup Condition="'$(AuroraSecurityPackageVersion)' != ''">
-    <PackageReference Include="HIPAAsuite.AuroraParser.Security" Version="$(AuroraSecurityPackageVersion)" />
-  </ItemGroup>
-
   <ItemGroup>
+    <PackageReference Include="HIPAAsuite.AuroraParser.Security" Version="$(AuroraReleaseVersion)" />
     <None Update="README.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

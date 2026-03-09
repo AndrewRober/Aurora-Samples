@@ -1,4 +1,3 @@
-#if LOCAL_AURORA_SOURCE
 using AuroraParser;
 
 using HIPAAsuite.AuroraParser.CodeSets;
@@ -21,7 +20,7 @@ internal static class AuroraRuntimeLoader
         parser.ParseAsync(samplePath).GetAwaiter().GetResult();
 
         var interchange = handler.Interchanges.FirstOrDefault()
-            ?? throw new InvalidOperationException("The de-identified sample did not produce an interchange.");
+            ?? throw new InvalidOperationException("The sample file did not produce an interchange.");
 
         var validator = Validator.GetValidator(interchange);
         validator.ValidateInterchange();
@@ -58,4 +57,3 @@ internal static class AuroraRuntimeLoader
 }
 
 internal sealed record AuroraSession(CommonEDIHandler Handler, Validator Validator);
-#endif

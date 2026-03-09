@@ -5,15 +5,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>Aurora.Samples.Integrations.MailerSftp</RootNamespace>
-    <AuroraFtpPackageVersion Condition="'$(AuroraFtpPackageVersion)' == ''"></AuroraFtpPackageVersion>
-    <AuroraMailerPackageVersion Condition="'$(AuroraMailerPackageVersion)' == ''"></AuroraMailerPackageVersion>
   </PropertyGroup>
 
-  <ItemGroup Condition="'$(AuroraFtpPackageVersion)' != ''">
-    <PackageReference Include="HIPAAsuite.AuroraModules.FTPLibrary" Version="$(AuroraFtpPackageVersion)" />
-  </ItemGroup>
-
-  <ItemGroup Condition="'$(AuroraMailerPackageVersion)' != ''">
-    <PackageReference Include="HIPAAsuite.AuroraModules.Mailer" Version="$(AuroraMailerPackageVersion)" />
+  <ItemGroup>
+    <PackageReference Include="HIPAAsuite.AuroraModules.FTPLibrary" Version="$(AuroraReleaseVersion)" />
+    <PackageReference Include="HIPAAsuite.AuroraModules.Mailer" Version="$(AuroraReleaseVersion)" />
   </ItemGroup>
 </Project>

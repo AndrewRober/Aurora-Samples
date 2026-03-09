@@ -5,9 +5,14 @@
     "Host": "sftp.example.com",
     "Port": 22,
     "Username": "demo-user",
+    "Password": "demo-password",
     "RemotePath": "/inbound"
   },
   "Mail": {
+    "Host": "localhost",
+    "Port": 1025,
+    "Username": "",
+    "Password": "",
     "From": "aurora-samples@example.com",
     "To": [ "ops@example.com" ]
   }

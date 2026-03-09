@@ -1,68 +1,67 @@
 {
-  "segmentTerminator": "~",
-  "elementSeparator": "*",
-  "seed": "aurora-public-sample",
-  "fixedReplacements": [
+  "randomSeed": 42,
+  "rules": [
     {
+      "description": "Subscriber name",
       "segmentId": "NM1",
-      "qualifierElementIndex": 1,
-      "qualifierValue": "IL",
-      "elementIndex": 3,
-      "replacement": "PATIENT"
+      "criteria": [
+        { "elementPosition": 1, "expectedValue": "IL" }
+      ],
+      "targets": [
+        {
+          "elementPosition": 3,
+          "replacement": { "type": 0, "fixedValue": "PATIENT" }
+        },
+        {
+          "elementPosition": 4,
+          "replacement": { "type": 0, "fixedValue": "SAMPLE" }
+        },
+        {
+          "elementPosition": 9,
+          "replacement": { "type": 3, "generator": "identifier" }
+        }
+      ]
     },
     {
-      "segmentId": "NM1",
-      "qualifierElementIndex": 1,
-      "qualifierValue": "IL",
-      "elementIndex": 4,
-      "replacement": "SAMPLE"
-    },
-    {
+      "description": "Provider address",
       "segmentId": "N3",
-      "elementIndex": 1,
-      "replacement": "100 SANITIZED AVE"
+      "targets": [
+        {
+          "elementPosition": 1,
+          "replacement": { "type": 0, "fixedValue": "100 SANITIZED AVE" }
+        }
+      ]
     },
     {
+      "description": "Provider city, state, zip",
       "segmentId": "N4",
-      "elementIndex": 1,
-      "replacement": "PUBLIC CITY"
+      "targets": [
+        {
+          "elementPosition": 1,
+          "replacement": { "type": 0, "fixedValue": "PUBLIC CITY" }
+        },
+        {
+          "elementPosition": 2,
+          "replacement": { "type": 2, "values": [ "MO", "KS", "IL" ] }
+        },
+        {
+          "elementPosition": 3,
+          "replacement": { "type": 0, "fixedValue": "00000" }
+        }
+      ]
     },
     {
-      "segmentId": "N4",
-      "elementIndex": 3,
-      "replacement": "00000"
-    }
-  ],
-  "deterministicReplacements": [
-    {
-      "segmentId": "NM1",
-      "qualifierElementIndex": 1,
-      "qualifierValue": "IL",
-      "elementIndex": 9,
-      "prefix": "MBR",
-      "length": 10
-    },
-    {
+      "description": "Tax ID",
       "segmentId": "REF",
-      "qualifierElementIndex": 1,
-      "qualifierValue": "EI",
-      "elementIndex": 2,
-      "prefix": "TAX",
-      "length": 12
-    },
-    {
-      "segmentId": "DMG",
-      "elementIndex": 2,
-      "prefix": "DOB",
-      "length": 11
-    },
-    {
-      "segmentId": "DTP",
-      "qualifierElementIndex": 1,
-      "qualifierValue": "472",
-      "elementIndex": 3,
-      "prefix": "DOS",
-      "length": 11
+      "criteria": [
+        { "elementPosition": 1, "expectedValue": "EI" }
+      ],
+      "targets": [
+        {
+          "elementPosition": 2,
+          "replacement": { "type": 3, "generator": "identifier" }
+        }
+      ]
     }
   ]
 }

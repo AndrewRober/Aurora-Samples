@@ -1,4 +1,3 @@
-#if LOCAL_AURORA_SOURCE
 using AuroraParser;
 
 using HIPAAsuite.AuroraParser.CodeSets;
@@ -329,21 +328,3 @@ internal sealed class MainForm : Form
     private static Label CreateLabel(string text)
         => new() { Text = text, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
 }
-
-#else
-namespace Aurora.Samples.WinForms.FileNavigatorControl;
-
-internal sealed class MainForm : Form
-{
-    public MainForm()
-    {
-        Text = "Aurora FileNavigatorControl Sample";
-        Controls.Add(new Label
-        {
-            Dock = DockStyle.Fill,
-            Text = "Local Aurora source repo was not found. This sample expects HIPAAsuiteAuroraParserRepublishFork beside Aurora-Samples.",
-            TextAlign = ContentAlignment.MiddleCenter
-        });
-    }
-}
-#endif

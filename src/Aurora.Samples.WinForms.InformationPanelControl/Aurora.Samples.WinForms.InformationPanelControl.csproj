@@ -1,28 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net8.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>Aurora.Samples.WinForms.InformationPanelControl</RootNamespace>
-    <AuroraWinFormsPackageVersion Condition="'$(AuroraWinFormsPackageVersion)' == ''"></AuroraWinFormsPackageVersion>
-    <AuroraLocalRoot>$(MSBuildThisFileDirectory)..\..\..\HIPAAsuiteAuroraParserRepublishFork\</AuroraLocalRoot>
   </PropertyGroup>
 
-  <ItemGroup Condition="'$(AuroraWinFormsPackageVersion)' != ''">
-    <PackageReference Include="HIPAAsuite.AuroraWinFormsControlsLibrary" Version="$(AuroraWinFormsPackageVersion)" />
+  <ItemGroup>
+    <PackageReference Include="HIPAAsuite.AuroraWinFormsControlsLibrary" Version="$(AuroraReleaseVersion)" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
   </ItemGroup>
-
-  <ItemGroup Condition="Exists('$(AuroraLocalRoot)HIPAAsuite.AuroraParser\\HIPAAsuite.AuroraParser.csproj')">
-    <ProjectReference Include="$(AuroraLocalRoot)HIPAAsuite.AuroraParser\\HIPAAsuite.AuroraParser.csproj" />
-    <ProjectReference Include="$(AuroraLocalRoot)HIPAAsuite.AuroraWinFormsControlsLibrary\\HIPAAsuite.AuroraWinFormsControlsLibrary.csproj" />
-    <ProjectReference Include="$(AuroraLocalRoot)HIPAAsuite.Licensing\\HIPAAsuite.Licensing.csproj" />
-  </ItemGroup>
-
-  <PropertyGroup Condition="Exists('$(AuroraLocalRoot)HIPAAsuite.AuroraParser\\HIPAAsuite.AuroraParser.csproj')">
-    <DefineConstants>$(DefineConstants);LOCAL_AURORA_SOURCE</DefineConstants>
-  </PropertyGroup>
 
   <ItemGroup>
     <Content Include="..\..\samples\edi\claim-837p.sample.edi">

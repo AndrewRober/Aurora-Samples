@@ -1,18 +1,12 @@
 # Sample Matrix
 
-| Project | Area | Default Mode | Live Aurora Dependency | Description |
+| Project | Area | Default Behavior | Uses Aurora Release Package |
 | --- | --- | --- | --- |
-| `Aurora.Samples.Parser.ParseValidate` | Parser | Demo | Optional `HIPAAsuite.AuroraParser` | Baseline parser sample for loading one inbound EDI file and summarizing validation structure. |
-| `Aurora.Samples.Parser.GenerateAck` | Parser / ACK | Demo | Optional `HIPAAsuite.AuroraParser` | Demonstrates the parse/validate-to-ACK workflow and writes sample `999` and `TA1` outputs. |
-| `Aurora.Samples.Parser.Preprocessors` | Parser / preprocessing | Local sample implementation | None required | Demonstrates batching, split/sort, and loop-level preprocessing workflows. |
-| `Aurora.Samples.Deidentifier.Basic` | Deidentifier | Local sample implementation | None required in current public-safe version | Demonstrates config-driven sanitization of sample EDI content. |
-| `Aurora.Samples.Security.PgpEncrypt` | Security / PGP | Demo | Optional `HIPAAsuite.AuroraParser.Security` | Demonstrates a public-safe encryption/decryption workflow with a live Aurora security seam. |
-| `Aurora.Samples.Integrations.MailerSftp` | Mailer / SFTP | Dry-run | Optional `HIPAAsuite.AuroraModules.FTPLibrary`, `HIPAAsuite.AuroraModules.Mailer` | Demonstrates transfer plus notification workflow shape without touching real external systems. |
-| `Aurora.Samples.WinForms.FileNavigatorControl` | WinForms control | Fallback host UI | Optional `HIPAAsuite.AuroraWinFormsControlsLibrary` | Demonstrates how to host `FileNavigatorTreeView` inside a focused sample form. |
-| `Aurora.Samples.WinForms.InformationPanelControl` | WinForms control | Fallback host UI | Optional `HIPAAsuite.AuroraWinFormsControlsLibrary` | Demonstrates how to host `InformationPanel` inside a focused sample form. |
-
-## Interpretation
-
-- `Demo` means the sample executes with public-safe placeholder behavior.
-- `Dry-run` means the sample prints the intended workflow without touching external systems.
-- `Optional` means the project is already wired so a private Aurora feed can activate the real package path later.
+| `Aurora.Samples.Parser.ParseValidate` | Parser | Parses `samples\edi\claim-837p.sample.edi` and prints validation results. | `HIPAAsuite.AuroraParser` |
+| `Aurora.Samples.Parser.GenerateAck` | Parser / ACK | Parses, validates, and writes `999` and `TA1` files to the project `output` folder. | `HIPAAsuite.AuroraParser` |
+| `Aurora.Samples.Parser.Preprocessors` | Parser / preprocessing | Runs a lightweight local sample workflow. | None |
+| `Aurora.Samples.Deidentifier.Basic` | Deidentifier | Applies rules from `samples\config\deidentifier-basic.sample.json`. | `HIPAAsuite.Deidentifier` |
+| `Aurora.Samples.Security.PgpEncrypt` | Security / PGP | Generates sample keys, encrypts the sample file, then decrypts it. | `HIPAAsuite.AuroraParser.Security` |
+| `Aurora.Samples.Integrations.MailerSftp` | Mailer / SFTP | Creates real Aurora mailer/SFTP objects and prints the plan. Use `LiveMode` to send. | `HIPAAsuite.AuroraModules.Mailer`, `HIPAAsuite.AuroraModules.FTPLibrary` |
+| `Aurora.Samples.WinForms.FileNavigatorControl` | WinForms | Opens the real Aurora file navigator demo form. | `HIPAAsuite.AuroraWinFormsControlsLibrary` |
+| `Aurora.Samples.WinForms.InformationPanelControl` | WinForms | Opens the real Aurora information panel demo form. | `HIPAAsuite.AuroraWinFormsControlsLibrary` |

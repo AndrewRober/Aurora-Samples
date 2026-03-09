@@ -1,11 +1,13 @@
-using System.Reflection;
-using System.Security.Cryptography;
-using System.Text;
+using HIPAAsuite.AuroraParser.Security;
+using HIPAAsuite.Licensing;
 
 var repoRoot = FindRepoRoot(AppContext.BaseDirectory);
-var inputPath = args.Length > 0 ? ResolvePath(repoRoot, args[0]) : Path.Combine(repoRoot, "samples", "edi", "claim-837p.sample.edi");
-var outputPath = args.Length > 1 ? ResolvePath(repoRoot, args[1]) : Path.Combine(repoRoot, "src", "Aurora.Samples.Security.PgpEncrypt", "output", "claim-837p.sample.pgp");
-var mode = args.FirstOrDefault(arg => arg.StartsWith("--mode=", StringComparison.OrdinalIgnoreCase))?.Split('=', 2)[1] ?? "demo";
+var inputPath = args.Length > 0
+    ? ResolvePath(repoRoot, args[0])
+    : Path.Combine(repoRoot, "samples", "edi", "claim-837p.sample.edi");
+var outputDir = args.Length > 1
+    ? ResolvePath(repoRoot, args[1])
+    : Path.Combine(repoRoot, "src", "Aurora.Samples.Security.PgpEncrypt", "output");
 
 if (!File.Exists(inputPath))
 {
@@ -13,79 +15,49 @@ if (!File.Exists(inputPath))
     return 1;
 }
 
-Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
+Directory.CreateDirectory(outputDir);
+LicenseManager.Authenticate(Environment.GetEnvironmentVariable("AURORA_LICENSE_TOKEN") ?? "HIPAAsuite@2024!..");
 
-if (string.Equals(mode, "live", StringComparison.OrdinalIgnoreCase))
-{
-    var assembly = TryLoadAuroraAssembly("HIPAAsuite.AuroraParser.Security");
-    if (assembly is null)
-    {
-        Console.Error.WriteLine("Live mode requires HIPAAsuite.AuroraParser.Security from your private feed or local package source.");
-        return 1;
-    }
+const string partnerUserId = "Aurora Sample Partner <partner@example.com>";
+const string passphrase = "aurora-demo-passphrase";
 
-    Console.WriteLine($"Resolved Aurora security assembly: {assembly.GetName().Name}");
-    Console.WriteLine("This public sample stops short of invoking live key-store operations without private feed and key material.");
-    return 0;
-}
+var (publicKeyArmored, privateKeyArmored) = PgpKeyGenerator.GenerateRsaKeyPair(partnerUserId, passphrase);
 
-var plaintext = await File.ReadAllTextAsync(inputPath);
-var payload = Convert.ToBase64String(Encoding.UTF8.GetBytes(plaintext));
-await File.WriteAllTextAsync(outputPath, BuildAsciiArmor(payload, inputPath));
+var keyStore = new PgpKeyStore();
+keyStore.AddPublicKeyRingFromString(publicKeyArmored);
+keyStore.AddSecretKeyRingFromString(privateKeyArmored);
 
-var roundTripPath = Path.ChangeExtension(outputPath, ".roundtrip.edi");
-var extracted = ExtractAsciiArmor(await File.ReadAllTextAsync(outputPath));
-await File.WriteAllTextAsync(roundTripPath, Encoding.UTF8.GetString(Convert.FromBase64String(extracted)));
+var crypto = new PgpCryptoService(
+    keyStore,
+    new PgpEncryptionSettings(partnerUserId, passphrase));
+
+var encryptedPath = Path.Combine(outputDir, $"{Path.GetFileNameWithoutExtension(inputPath)}.pgp");
+var roundTripPath = Path.Combine(outputDir, $"{Path.GetFileNameWithoutExtension(inputPath)}.roundtrip.edi");
+var publicKeyPath = Path.Combine(outputDir, "sample-public.asc");
+var privateKeyPath = Path.Combine(outputDir, "sample-private.asc");
+
+await File.WriteAllTextAsync(publicKeyPath, publicKeyArmored);
+await File.WriteAllTextAsync(privateKeyPath, privateKeyArmored);
+
+crypto.EncryptFile(inputPath, encryptedPath, partnerUserId);
+crypto.DecryptFile(encryptedPath, roundTripPath);
 
 Console.WriteLine("Aurora.Samples.Security.PgpEncrypt");
-Console.WriteLine($"Mode   : {mode}");
-Console.WriteLine($"Input  : {inputPath}");
-Console.WriteLine($"Output : {outputPath}");
-Console.WriteLine($"Verify : {roundTripPath}");
-Console.WriteLine("Note   : Demo mode writes an ASCII-armored payload so the sample remains runnable without the commercial security package.");
+Console.WriteLine($"Input       : {inputPath}");
+Console.WriteLine($"Encrypted   : {encryptedPath}");
+Console.WriteLine($"Round-trip  : {roundTripPath}");
+Console.WriteLine($"Public key  : {publicKeyPath}");
+Console.WriteLine($"Private key : {privateKeyPath}");
+
 return 0;
 
-static string BuildAsciiArmor(string base64Payload, string inputPath)
-{
-    var checksum = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(base64Payload)))[..16];
-    return string.Join(Environment.NewLine,
-    [
-        "-----BEGIN AURORA SAMPLE PGP MESSAGE-----",
-        $"Comment: Demo wrapper for {Path.GetFileName(inputPath)}",
-        $"Checksum: {checksum}",
-        string.Empty,
-        base64Payload,
-        "-----END AURORA SAMPLE PGP MESSAGE-----"
-    ]);
-}
-
-static string ExtractAsciiArmor(string armored)
-{
-    return string.Concat(armored
-        .Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)
-        .Where(line => !line.StartsWith("-----", StringComparison.Ordinal) && !line.Contains(':')));
-}
-
-static Assembly? TryLoadAuroraAssembly(string assemblyName)
-{
-    try
-    {
-        return AppDomain.CurrentDomain.GetAssemblies()
-            .FirstOrDefault(assembly => string.Equals(assembly.GetName().Name, assemblyName, StringComparison.OrdinalIgnoreCase))
-            ?? Assembly.Load(assemblyName);
-    }
-    catch
-    {
-        return null;
-    }
-}
-
-static string ResolvePath(string repoRoot, string path) =>
-    Path.IsPathRooted(path) ? path : Path.GetFullPath(Path.Combine(repoRoot, path));
+static string ResolvePath(string repoRoot, string path)
+    => Path.IsPathRooted(path) ? path : Path.GetFullPath(Path.Combine(repoRoot, path));
 
 static string FindRepoRoot(string startingDirectory)
 {
     var directory = new DirectoryInfo(startingDirectory);
+
     while (directory is not null)
     {
         if (directory.GetDirectories("docs").Any())

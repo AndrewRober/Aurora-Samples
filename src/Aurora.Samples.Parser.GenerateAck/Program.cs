@@ -1,10 +1,16 @@
-using System.Reflection;
-using System.Text;
+using AuroraParser;
+
+using HIPAAsuite.AuroraParser.CodeSets;
+using HIPAAsuite.Data;
+using HIPAAsuite.Licensing;
 
 var repoRoot = FindRepoRoot(AppContext.BaseDirectory);
-var inputPath = args.Length > 0 ? ResolvePath(repoRoot, args[0]) : Path.Combine(repoRoot, "samples", "edi", "claim-837p.sample.edi");
-var outputDir = args.Length > 1 ? ResolvePath(repoRoot, args[1]) : Path.Combine(repoRoot, "src", "Aurora.Samples.Parser.GenerateAck", "output");
-var mode = args.FirstOrDefault(arg => arg.StartsWith("--mode=", StringComparison.OrdinalIgnoreCase))?.Split('=', 2)[1] ?? "demo";
+var inputPath = args.Length > 0
+    ? ResolvePath(repoRoot, args[0])
+    : Path.Combine(repoRoot, "samples", "edi", "claim-837p.sample.edi");
+var outputDir = args.Length > 1
+    ? ResolvePath(repoRoot, args[1])
+    : Path.Combine(repoRoot, "src", "Aurora.Samples.Parser.GenerateAck", "output");
 
 if (!File.Exists(inputPath))
 {
@@ -13,105 +19,80 @@ if (!File.Exists(inputPath))
 }
 
 Directory.CreateDirectory(outputDir);
-var inputText = await File.ReadAllTextAsync(inputPath);
+InitializeAurora();
 
-if (string.Equals(mode, "live", StringComparison.OrdinalIgnoreCase))
+using var handler = new CommonEDIHandler();
+using var parser = new LazyParserLite(handler);
+await parser.ParseAsync(inputPath);
+
+var interchange = handler.Interchanges.FirstOrDefault();
+if (interchange is null)
 {
-    var assembly = TryLoadAuroraAssembly();
-    if (assembly is null)
-    {
-        Console.Error.WriteLine("Live mode requires HIPAAsuite.AuroraParser from your private feed or local package source.");
-        return 1;
-    }
-
-    var typeNames = assembly.GetTypes()
-        .Where(type => type.FullName is not null && (type.FullName.Contains("Ack999Generator", StringComparison.OrdinalIgnoreCase) || type.FullName.Contains("TA1Generator", StringComparison.OrdinalIgnoreCase)))
-        .Select(type => type.FullName!)
-        .OrderBy(name => name)
-        .ToArray();
-
-    Console.WriteLine("Aurora.Samples.Parser.GenerateAck");
-    Console.WriteLine("Live mode resolved Aurora assembly and discovered ACK-related public types:");
-    foreach (var typeName in typeNames)
-    {
-        Console.WriteLine($"- {typeName}");
-    }
-
-    Console.WriteLine("This public sample leaves final generator invocation to your environment-specific parser/bootstrap setup.");
-    return 0;
+    Console.Error.WriteLine("Aurora parsed the file but did not produce an interchange.");
+    return 1;
 }
 
-var controlNumber = ExtractValue(inputText, "ISA", 13) ?? DateTime.UtcNow.ToString("HHmmss");
-var ack999Path = Path.Combine(outputDir, $"{Path.GetFileNameWithoutExtension(inputPath)}.999");
-var ta1Path = Path.Combine(outputDir, $"{Path.GetFileNameWithoutExtension(inputPath)}.ta1");
+var validator = Validator.GetValidator(interchange);
+validator.ValidateInterchange();
 
-await File.WriteAllTextAsync(ack999Path, BuildDemo999(controlNumber));
-await File.WriteAllTextAsync(ta1Path, BuildDemoTa1(controlNumber));
+var functionalGroup = interchange.FunctionalGroups.First();
+var positionalErrors = validator.Errors.OfType<IPositionalEDIError>().ToList();
+var stCounter = 1;
+
+var ack999 = new EDIGenerator.Ack999Line.Assembly.Ack999Generator(
+    functionalGroup,
+    positionalErrors,
+    true,
+    ref stCounter,
+    out _).ToString();
+
+var ta1 = new EDIGenerator.TA1Line.Assembly.TA1Generator(
+    interchange,
+    positionalErrors,
+    true,
+    out _).ToString();
+
+var baseName = Path.GetFileNameWithoutExtension(inputPath);
+var ack999Path = Path.Combine(outputDir, $"{baseName}.999");
+var ta1Path = Path.Combine(outputDir, $"{baseName}.ta1");
+
+await File.WriteAllTextAsync(ack999Path, ack999);
+await File.WriteAllTextAsync(ta1Path, ta1);
 
 Console.WriteLine("Aurora.Samples.Parser.GenerateAck");
-Console.WriteLine($"Mode   : {mode}");
-Console.WriteLine($"Input  : {inputPath}");
-Console.WriteLine($"999    : {ack999Path}");
-Console.WriteLine($"TA1    : {ta1Path}");
-Console.WriteLine("Note   : Demo mode writes sample acknowledgment payloads so the workflow stays runnable without private Aurora packages.");
+Console.WriteLine($"Input             : {inputPath}");
+Console.WriteLine($"Validation issues : {validator.Errors.Count}");
+Console.WriteLine($"999 output        : {ack999Path}");
+Console.WriteLine($"TA1 output        : {ta1Path}");
+
 return 0;
 
-static string BuildDemo999(string controlNumber)
+static void InitializeAurora()
 {
-    var timestamp = DateTime.UtcNow;
-    return string.Join('~',
-    [
-        $"ISA*00*          *00*          *ZZ*AURORASAMPLE   *ZZ*TRADINGPARTNER *{timestamp:yyMMdd}*{timestamp:HHmm}*^*00501*{controlNumber.PadLeft(9, '0')}*0*T*:",
-        $"GS*FA*AURORA*PARTNER*{timestamp:yyyyMMdd}*{timestamp:HHmm}*1*X*005010X231A1",
-        "ST*999*0001*005010X231A1",
-        "AK1*HC*1",
-        "AK9*A*1*1*1",
-        "SE*5*0001",
-        "GE*1*1",
-        $"IEA*1*{controlNumber.PadLeft(9, '0')}",
-        string.Empty
-    ]);
-}
+    LicenseManager.Authenticate(Environment.GetEnvironmentVariable("AURORA_LICENSE_TOKEN") ?? "HIPAAsuite@2024!..");
+    APFFactory.Initialize(APFFileEnum.Claim_5010x222A1);
 
-static string BuildDemoTa1(string controlNumber)
-{
-    var timestamp = DateTime.UtcNow;
-    return $"TA1*{controlNumber.PadLeft(9, '0')}*{timestamp:yyMMdd}*{timestamp:HHmm}*A*000~";
-}
-
-static string? ExtractValue(string edi, string segmentId, int elementIndex)
-{
-    var segment = edi.Split('~', StringSplitOptions.RemoveEmptyEntries)
-        .FirstOrDefault(line => line.StartsWith(segmentId + "*", StringComparison.OrdinalIgnoreCase));
-    if (segment is null)
+    CsvLoader.Instance.StartLoading(new Dictionary<string, CsvLoader.CsvLoadRequest>
     {
-        return null;
-    }
-
-    var parts = segment.Split('*');
-    return parts.Length > elementIndex ? parts[elementIndex] : null;
+        { CsvFileEnum.ICM9_Diags.ToString(), new CsvLoader.CsvLoadRequest(0, hasHeader: false) },
+        { CsvFileEnum.ICM9_Procs.ToString(), new CsvLoader.CsvLoadRequest(0, hasHeader: false) },
+        { CsvFileEnum.ICD10_Diags.ToString(), new CsvLoader.CsvLoadRequest(0, hasHeader: false) },
+        { CsvFileEnum.ICD10_Procs.ToString(), new CsvLoader.CsvLoadRequest(0, hasHeader: false) },
+        { CsvFileEnum.States.ToString(), new CsvLoader.CsvLoadRequest(1, hasHeader: false) },
+        { CsvFileEnum.ZipCodes.ToString(), new CsvLoader.CsvLoadRequest(2, hasHeader: false) },
+        { CsvFileEnum.CountryCodes_ISO_3166_1.ToString(), new CsvLoader.CsvLoadRequest(0, hasHeader: false) },
+        { CsvFileEnum.Subdivisions_ISO_3166_2.ToString(), new CsvLoader.CsvLoadRequest(1, hasHeader: false) }
+    });
+    CsvLoader.Instance.WaitUntilLoadedAsync().GetAwaiter().GetResult();
 }
 
-static Assembly? TryLoadAuroraAssembly()
-{
-    try
-    {
-        return AppDomain.CurrentDomain.GetAssemblies()
-            .FirstOrDefault(assembly => string.Equals(assembly.GetName().Name, "HIPAAsuite.AuroraParser", StringComparison.OrdinalIgnoreCase))
-            ?? Assembly.Load("HIPAAsuite.AuroraParser");
-    }
-    catch
-    {
-        return null;
-    }
-}
-
-static string ResolvePath(string repoRoot, string path) =>
-    Path.IsPathRooted(path) ? path : Path.GetFullPath(Path.Combine(repoRoot, path));
+static string ResolvePath(string repoRoot, string path)
+    => Path.IsPathRooted(path) ? path : Path.GetFullPath(Path.Combine(repoRoot, path));
 
 static string FindRepoRoot(string startingDirectory)
 {
     var directory = new DirectoryInfo(startingDirectory);
+
     while (directory is not null)
     {
         if (directory.GetDirectories("docs").Any())
